@@ -1,6 +1,6 @@
 # YouTube Comments to Sidebar
 
-[![Version](https://img.shields.io/badge/version-3.4-blue.svg)](./youtube-comments-to-side.user.js)
+[![Version](https://img.shields.io/badge/version-3.5-blue.svg)](./youtube-comments-to-side.user.js)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Tampermonkey%20%7C%20Violentmonkey-orange.svg)](#前置要求)
 
@@ -12,16 +12,14 @@
 
 - **评论区侧置**：隐藏右侧推荐视频信息流，将完整原生评论区挂载至侧边栏，支持随视窗自适应高度与独立滚动。
 - **分段与分集原生兼容**：
-  - 展开分段章节（Chapters）或字幕转写（Transcript）时，以独立卡片形式吸顶内嵌，保留原版 Polymer 事件绑定与折叠交互。
-  - 兼容合辑列表、剧集面板与播放列表（Playlists / Episodes），根据展开或折叠状态自适应调整容器高度。
-- **多面板并存排版**：当播放列表与章节面板同时展开时，自动切换至紧凑模式（限制各面板最大高度为 28vh），确保评论区具备可用可视区域。
-- **主题自适应**：解耦浅色与深色色彩变量，原生匹配 YouTube 浅色模式、深色模式与微光氛围模式（Cinematics）。
-- **硬件加速动效**：视频简介（详情）展开与折叠时，侧边栏高度采用 CSS `cubic-bezier(0.2, 0.9, 0.3, 1)` 硬件加速过渡，避免逐帧布局重排。
-- **滚动加载隔离与防抖**：将分页延续（Continuation）查询严格限制在主评论流作用域内，排除子楼层回复节点，并设置 2 秒状态节流锁，防止重复加载。
-- **布局隔离与低能耗**：
-  - 评论容器应用 `contain: layout style`，隔离内部 DOM 变化引起的页面全局重排（Reflow）。
-  - 评论区挂载完成后休眠全局 DOM 观察器，路由切换时重新唤醒，降低待机资源消耗。
-- **全屏模式守卫**：全屏播放时自动隐藏侧边栏，退出全屏后恢复显示。
+  - 兼容新版统一「在此视频中」面板（章节 / `PAmodern_transcript_view` 现代转写文稿）、传统章节/转写与 AI 提问面板（`PAyouchat`），采用纯 Flex 自适应高度与单层滚动容器，避免头部或底部输入栏被裁切。
+  - 兼容播放列表、课程与合辑（Playlists / Courses / Mix），仅对直接子代 `#container` 应用排版，完整保留列表项横排布局与折叠后的自然头部高度。
+- **多面板并存排版**：统一统计所有已展开的 Engagement Panel 与未折叠播放列表，在双面板及三面板并存时动态分配高度预算，为 `PAyouchat` 预留可用内容空间，并按评论区实际视口位置计算高度。
+- **主题自适应**：优先读取 YouTube `color-version=v2_0` 的 `--yt-sys-color-baseline--*` 语义变量并回退至 `--yt-spec-*`，准确适配浅色、深色主题与吸顶评论标题栏（`ytd-item-section-renderer#sections > #header`）。
+- **硬件加速动效**：视频简介（详情）展开与折叠时，侧边栏高度采用 CSS `cubic-bezier(0.2, 0.9, 0.3, 1)` 过渡。
+- **主评论精准挂载与分页隔离**：严格限定迁移 `#panels` 外部的 `ytd-comments#comments`，避免 SPA 切换或冷加载时误抓侧边评论面板空节点；分页延续（Continuation）查询仅针对顶层主评论流，排除子回复节点并设置 2 秒节流锁。
+- **响应式与模式守卫**：全屏播放时隐藏侧边栏；直播间尊重原生 `hidden` 状态不占位；窄屏单列模式下自动将评论放回 `#below` 避免随 `#secondary` 隐藏，拉宽回到双列后自动恢复侧置；剧场模式首屏下方保留完整视口高度。
+- **布局隔离与低能耗**：评论容器应用 `contain: layout style`；仅监听 `#secondary-inner` 与 watch 根节点状态属性，挂载完成后休眠全局观察器。
 
 ---
 
@@ -38,8 +36,8 @@ flowchart TD
     G --> H[触发评论区可见性与首次流加载]
     H --> I[动态布局仲裁: 章节/合辑/评论]
     I --> J{多面板并存检测}
-    J -- 双面板展开 --> K[紧凑布局: 限高 28vh + 独立滚动]
-    J -- 单面板或无 --> L[标准布局: 限高 38vh + 独立滚动]
+    J -- 双面板及以上展开 --> K[动态紧凑布局: 按数量分配高度预算 + 单层滚动]
+    J -- 单面板或无 --> L[标准布局: Flex 自适应高度 + 单层滚动]
     K --> M[简介展开联动: CSS Transition 硬件加速]
     L --> M
     M --> N[评论滚动监听: 仅查询顶层 Continuation + 2s 节流锁]
